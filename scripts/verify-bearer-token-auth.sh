@@ -44,6 +44,16 @@ public final class BearerTokenManagerVerifier {
                 "Termux commands default disabled");
         expect(manager.list().get(0).hasScope(BearerTokenManager.SCOPE_SENSITIVE_UI_CONTROL), false,
                 "sensitive UI control default disabled");
+        expect(manager.hasActiveScope(created.token, BearerTokenManager.SCOPE_DELIVERY), false,
+                "delivery disabled by default");
+        expect(manager.setScope(created.record.id, BearerTokenManager.SCOPE_DELIVERY, true), true,
+                "grant delivery");
+        expect(manager.hasActiveScope(created.token, BearerTokenManager.SCOPE_DELIVERY), true,
+                "delivery granted");
+        expect(manager.setScope(created.record.id, BearerTokenManager.SCOPE_DELIVERY, false), true,
+                "remove delivery");
+        expect(manager.hasActiveScope(created.token, BearerTokenManager.SCOPE_DELIVERY), false,
+                "delivery revoked");
         expect(manager.hasActiveScope(created.token, BearerTokenManager.SCOPE_SENSITIVE_UI_CONTROL), false,
                 "sensitive UI access denied by default");
         expect(manager.setScope(created.record.id, BearerTokenManager.SCOPE_SENSITIVE_UI_CONTROL, true), true,

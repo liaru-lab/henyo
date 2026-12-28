@@ -2214,6 +2214,18 @@ public class HenyoAccessibilityService extends AccessibilityService {
 
     private Response routeV1(String method, String path, Map<String, String> queryParams, String body) {
         requireRouteScope(path);
+        if ("/v1/delivery".equals(path)) {
+            String token = requestBearerToken.get();
+            if (token == null || token.isEmpty()) return authError("auth_required");
+            requireScope(token, BearerTokenManager.SCOPE_DELIVERY, "delivery_permission_required");
+            if ("GET".equals(method)) return json(200, Delivery.status(this).toString());
+            if (!"POST".equals(method)) return json(400, "{\"ok\":false,\"error\":\"bad_method\"}");
+            org.json.JSONObject result = Delivery.receive(this, body, () -> {
+                checkControl();
+                requireScope(token, BearerTokenManager.SCOPE_DELIVERY, "delivery_permission_required");
+            });
+            return json(result.optBoolean("ok") ? 200 : 400, result.toString());
+        }
         if ("GET".equals(method) && "/v1/remote/access".equals(path)) return remoteAccessStatus();
         if ("PUT".equals(method) && "/v1/remote/access".equals(path)) return remoteAccessUpdate(body);
         if ("GET".equals(method) && "/v1/remote/pairing".equals(path)) return pairingStatus();
@@ -2307,6 +2319,7 @@ public class HenyoAccessibilityService extends AccessibilityService {
         if ("POST".equals(method) && "/v1/auth/tokens/import-local".equals(path)) return ENDPOINT_LOCAL_ONLY_MANAGEMENT;
         if (path.equals("/v1/auth/tokens") || path.startsWith("/v1/auth/tokens/")) return ENDPOINT_TOKEN_MANAGEMENT;
         if (path.equals("/v1/ws/control")) return ENDPOINT_AUTHENTICATED_CONTROL;
+        if (path.equals("/v1/delivery")) return ENDPOINT_AUTHENTICATED_CONTROL;
         if (path.equals("/v1/adb/wireless-endpoint")) return ENDPOINT_AUTHENTICATED_CONTROL;
         if (path.startsWith("/v1/app/") || path.startsWith("/v1/ui/")
                 || path.startsWith("/v1/screen/") || path.startsWith("/v1/global/")) {

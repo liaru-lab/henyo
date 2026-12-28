@@ -17,6 +17,7 @@ import java.util.TimeZone;
 import java.util.UUID;
 
 final class BearerTokenManager {
+    static final String SCOPE_DELIVERY = "apk-delivery";
     static final String SCOPE_CONTROL = "control";
     static final String SCOPE_TOKEN_MANAGEMENT = "token-management";
     static final String SCOPE_TERMUX_COMMAND = "termux-command";
@@ -258,7 +259,7 @@ final class BearerTokenManager {
     }
 
     private static boolean isKnownScope(String scope) {
-        return SCOPE_CONTROL.equals(scope)
+        return SCOPE_DELIVERY.equals(scope) || SCOPE_CONTROL.equals(scope)
                 || SCOPE_TOKEN_MANAGEMENT.equals(scope)
                 || SCOPE_TERMUX_COMMAND.equals(scope)
                 || SCOPE_SENSITIVE_UI_CONTROL.equals(scope)
