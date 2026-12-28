@@ -1,6 +1,6 @@
 ---
 name: henyo-android-control
-description: Use when Codex needs to control or inspect Android apps on this Termux device through the local Henyo accessibility bridge, including launching apps, reading UI trees, finding/clicking/waiting for text, setting text, scrolling, and recovering the accessibility service.
+description: Use Henyo to inspect and control Android apps, recover accessibility, deliver signed APKs to a local or paired device, and verify installation or update status.
 ---
 
 # Henyo Android Control
@@ -80,7 +80,8 @@ and supplies this identity automatically.
 
 ## Transport Policy
 
-Use HTTP only for service health and pairing/auth/token management:
+Use HTTP for service health, pairing/auth/token management and the APK delivery
+commands described below:
 
 ```sh
 bin/henyo v1 health
@@ -578,6 +579,36 @@ scripts/recover-accessibility.sh
 ```
 
 If health succeeds but `tree` fails with `no_root`, recover first before continuing.
+
+## Deliver a signed app through Henyo
+
+For Henyo itself (`link.liaru.henyo`), follow Safe APK Deployment below.
+For other apps, select the intended device profile as described under Location.
+Use a trusted encrypted connection for remote transfers. Delivery requires a
+Bearer token even on localhost. Check the shared inbox before sending.
+
+```sh
+bin/henyo deliver --status
+sha256sum sample.apk
+bin/henyo deliver sample.apk
+bin/henyo deliver --status
+```
+
+- On `delivery_permission_required`, ask the owner to enable **Allow APK delivery**
+  for the intended paired client on the device. Sending also requires control
+  access. Keep the client's other permissions intact.
+- Send one single-signer APK up to 256 MiB. An update must keep the signer and
+  increase the version code. A different upload can replace an incomplete one.
+  After interruption, check status and resume `receiving` with the same file
+  only when its SHA-256 matches. Leave unrelated deliveries for their owner.
+- For `review` or `confirmation_required`, direct the owner to **Henyo → App
+  deliveries** to check the package and signer and approve Android's prompts.
+  After success the owner can enable **Automatic updates** for that package and
+  certificate on Android 12 or later. Android can still require confirmation.
+- While `installing`, recheck status without resending. Inspect `state` even
+  when the CLI exits successfully. For `failed`, report `reason`. Confirm
+  `installed` with matching `sha256`, `package` and `versionCode` before claiming
+  success. An empty inbox cannot confirm a previous install.
 
 ## Safe APK Deployment
 
