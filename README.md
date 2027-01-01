@@ -610,6 +610,33 @@ hours and can be changed with `--ttl seconds`. If the WS/helper path is
 unavailable, the CLI falls back to the HTTP v1 screenshot endpoint and then to
 `adb exec-out screencap -p` for local debugging.
 
+### Deliver an APK
+
+Enable **Allow APK delivery** in the paired client's permissions. Use the
+configured Bearer token even on localhost. Sending requires control access
+and a running bridge. Use a trusted encrypted network for remote delivery.
+
+```sh
+bin/henyo deliver sample.apk
+bin/henyo deliver --status
+```
+
+Send one signed, single-signer APK at a time (up to 256 MiB). Repeat the
+command with the same file to resume an interrupted transfer. A new transfer
+can replace a partial upload. Review or discard pending deliveries in
+**Henyo → App deliveries** before sending another app.
+
+Check the package and certificate fingerprint against the developer's
+signing certificate before approving the first install. Android may ask
+you to allow installs from Henyo. After success, enable **Automatic updates**
+for that package and certificate on Android 12 or later. Android may still
+require confirmation. Open **App deliveries** to review or retry. Turn off
+the switch there to revoke automatic updates.
+
+The status command reports the current inbox item. Only `installed` means
+Android reported success. Updates require a higher version code and the same
+signer. Use the repository deployment script for Henyo itself.
+
 ## Recovery
 
 ```sh

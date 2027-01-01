@@ -1,4 +1,4 @@
 interface:
   display_name: "Henyo Android Control"
-  short_description: "Android control, optional local checks, and deployment"
-  default_prompt: "Use $henyo-android-control to inspect, control, or safely deploy Henyo and discover optional on-device assistance."
+  short_description: "Android control, signed APK delivery and update checks"
+  default_prompt: "Use $henyo-android-control to inspect Android apps, deliver a signed APK or verify an update through Henyo."

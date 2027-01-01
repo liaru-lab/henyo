@@ -90,6 +90,12 @@ public class MainActivity extends Activity {
             updateStatus();
         }));
         root.addView(controlButton);
+        TextView deliveries = label("App deliveries   ›");
+        deliveries.setTextColor(COLOR_ACCENT);
+        deliveries.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        deliveries.setMinHeight(dp(52));
+        deliveries.setOnClickListener(v -> startActivity(new Intent(this, DeliveryActivity.class)));
+        root.addView(deliveries);
 
         root.addView(sectionTitle("Targeting"));
         TextView targetingHelp = bodyText();
@@ -503,6 +509,24 @@ public class MainActivity extends Activity {
                 });
                 row.addView(adbWirelessEndpoint);
 
+                Switch delivery = new Switch(this);
+                delivery.setText("Allow APK delivery");
+                delivery.setFilterTouchesWhenObscured(true);
+                if (android.os.Build.VERSION.SDK_INT >= 34) {
+                    delivery.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES);
+                }
+                stylePermissionSwitch(delivery);
+                delivery.setChecked(record.hasScope(BearerTokenManager.SCOPE_DELIVERY));
+                delivery.setOnCheckedChangeListener((button, enabled) -> {
+                    if (!new BearerTokenManager(this).setScope(record.id, BearerTokenManager.SCOPE_DELIVERY, enabled)) {
+                        showMessage("Could not update APK delivery permission");
+                    } else if (!enabled) {
+                        HenyoAccessibilityService.clientRevoked(record.id);
+                    }
+                    updateStatus();
+                });
+                row.addView(delivery);
+
                 TextView danger = label("Danger zone");
                 danger.setTextColor(COLOR_DANGER);
                 danger.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -553,6 +577,8 @@ public class MainActivity extends Activity {
                 .append(record.hasScope(BearerTokenManager.SCOPE_SENSITIVE_UI_CONTROL) ? "allowed" : "not allowed");
         sb.append("\nWireless ADB endpoint: ")
                 .append(record.hasScope(BearerTokenManager.SCOPE_ADB_WIRELESS_ENDPOINT) ? "allowed" : "not allowed");
+        sb.append("\nAPK delivery: ")
+                .append(record.hasScope(BearerTokenManager.SCOPE_DELIVERY) ? "allowed" : "not allowed");
         sb.append("\nCreated: ").append(BearerTokenManager.instant(record.createdAt));
         if (record.lastUsedAt > 0) sb.append("\nLast used: ").append(BearerTokenManager.instant(record.lastUsedAt));
         if (!record.lastSourceAddress.isEmpty()) sb.append("\nLast source: ").append(record.lastSourceAddress);

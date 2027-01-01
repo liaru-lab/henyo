@@ -2,6 +2,7 @@
 import argparse
 import base64
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -45,7 +46,8 @@ def token() -> str:
     return helper.configured_token()
 
 
-def http_request(method: str, path: str, body: Dict[str, Any] | None = None, raw: bool = False) -> bytes:
+def http_request(method: str, path: str, body: Dict[str, Any] | None = None, raw: bool = False,
+                 timeout: int = 10) -> bytes:
     data = None if body is None else dumps(body).encode("utf-8")
     headers = {"Content-Type": "application/json"} if body is not None else {}
     if token():
@@ -53,7 +55,7 @@ def http_request(method: str, path: str, body: Dict[str, Any] | None = None, raw
     req = Request(base_url() + path, data=data, headers=headers, method=method)
     opener = build_opener(ProxyHandler({}))
     try:
-        with opener.open(req, timeout=10) as response:
+        with opener.open(req, timeout=timeout) as response:
             return response.read()
     except HTTPError as exc:
         if raw:
@@ -963,6 +965,55 @@ def version_cmd() -> int:
     })
 
 
+def deliver(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(prog="henyo deliver")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("apk", nargs="?", type=Path)
+    mode.add_argument("--status", action="store_true")
+    args = parser.parse_args(argv)
+
+    def request(body=None):
+        result = json.loads(http_request("GET" if body is None else "POST", "/v1/delivery", body, timeout=120))
+        if not result.get("ok"):
+            raise HelperCallError(result)
+        return result
+
+    try:
+        if args.status:
+            return print_json(request())
+        with args.apk.open("rb") as stream:
+            size = os.fstat(stream.fileno()).st_size
+            if not 0 < size <= 256 * 1024 * 1024:
+                raise ValueError("APK must be between 1 byte and 256 MiB")
+            digest = hashlib.sha256()
+            for block in iter(lambda: stream.read(512 * 1024), b""):
+                digest.update(block)
+            metadata = {"size": size, "sha256": digest.hexdigest()}
+            result = request(dict(metadata, action="begin"))
+            if result.get("state") == "receiving":
+                offset = result["offset"]
+                if not isinstance(offset, int) or not 0 <= offset <= size:
+                    raise ValueError("Invalid resume offset")
+                stream.seek(offset)
+                while offset < size:
+                    chunk = stream.read(min(512 * 1024, size - offset))
+                    if not chunk:
+                        raise ValueError("File changed during upload")
+                    response = request(dict(metadata, action="chunk", offset=offset,
+                                            data=base64.b64encode(chunk).decode("ascii")))
+                    offset += len(chunk)
+                    if response.get("offset") != offset:
+                        raise ValueError("Unexpected upload offset")
+                result = request(dict(metadata, action="finish"))
+        print_json(result)
+        return int(result.get("state") == "failed")
+    except HelperCallError as exc:
+        print_json(exc.response)
+    except (OSError, ValueError, KeyError) as exc:
+        print_json({"ok": False, "error": str(exc)})
+    return 1
+
+
 def usage() -> None:
     print("""Usage:
   henyo helper start|stop|status|logs
@@ -983,6 +1034,7 @@ def usage() -> None:
   henyo auth revoke TOKEN_ID
   henyo termux exec [--workdir PATH] [--stdin TEXT] [--timeout MS] -- COMMAND [ARG ...]
   henyo chrome cdp prepare [--adb SERIAL] [--port PORT] [--package PACKAGE] [--socket NAME] [--timeout MS] [--include-targets]
+  henyo deliver APK | --status
   henyo apps [--all]
   henyo open-uri URI [--package PACKAGE] [--intent TEXT]
   henyo version
@@ -1012,6 +1064,8 @@ def main(argv=None) -> int:
         "home", "screenshot", "batch", "open-uri",
     }:
         rest, display = intent_options(rest)
+    if cmd == "deliver":
+        return deliver(rest)
     if cmd == "helper":
         return helper_cmd(rest)
     if cmd == "cache":

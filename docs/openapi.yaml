@@ -124,6 +124,54 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "403":
           $ref: "#/components/responses/ForbiddenBySource"
+  /v1/delivery:
+    get:
+      tags: [authenticated-control]
+      operationId: deliveryStatus
+      security:
+        - bearerAuth: []
+      x-henyo-capability: apk-delivery
+      responses:
+        "200":
+          description: Current inbox state (empty, receiving, review, installing, installed or failed).
+        "401":
+          description: Bearer token required, including localhost.
+        "403":
+          description: Missing delivery permission or source denied.
+    post:
+      tags: [authenticated-control]
+      operationId: deliverApk
+      security:
+        - bearerAuth: []
+      x-henyo-capability: apk-delivery
+      description: |
+        Requires control and apk-delivery. Begin returns a resume offset in bytes.
+        Send consecutive base64 chunks with the returned offset. Finish validates
+        the complete APK and requests review or an eligible update.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, sha256, size]
+              properties:
+                action: {type: string, enum: [begin, chunk, finish]}
+                sha256: {type: string, pattern: '^[a-f0-9]{64}$'}
+                size: {type: integer, minimum: 1, maximum: 268435456}
+                offset: {type: integer, minimum: 0, description: Required for chunk.}
+                data: {type: string, format: byte, description: Required for chunk.}
+      responses:
+        "200":
+          description: Transfer position or current delivery state.
+        "400":
+          description: Invalid transfer, busy inbox or rejected APK.
+        "401":
+          description: Bearer token required, including localhost.
+        "403":
+          description: Missing permission or source denied.
+        "409":
+          description: Control unavailable.
   /v1/adb/wireless-endpoint:
     get:
       tags: [authenticated-control]

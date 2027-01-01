@@ -285,7 +285,12 @@ tasks.register("verifyHelperTreeOptions", Exec) {
     commandLine "python", "scripts/verify-helper-freshness.py"
 }
 
+tasks.register("verifyDelivery", Exec) {
+    commandLine "python", "scripts/verify-delivery.py"
+}
+
 tasks.register("check") {
+    dependsOn "verifyDelivery"
     dependsOn "verifyNativeDiagnosticPaths"
     dependsOn "verifyD1WorkerPolicy", "verifySessionOperationQueue"
     dependsOn "verifyConditionalWorkflow"
